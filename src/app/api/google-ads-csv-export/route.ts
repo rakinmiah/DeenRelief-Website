@@ -25,8 +25,8 @@
  *      Google Ads Data Manager HTTPS connector, which exposes username
  *      and password fields in its UI but not a "custom query string"
  *      affordance.
- * Both comparisons are timing-safe. Returns 404 (not 401) on mismatch so
- * the endpoint can't be enumerated.
+ * Both comparisons are timing-safe. Returns 401 with a Basic challenge on
+ * mismatch: Google's connector only sends credentials after a challenge.
  *
  *   3. Vercel Cron `Authorization: Bearer $CRON_SECRET` — accepted for
  *      ?phase=commit ONLY. This is how the internal commit cron in
@@ -98,14 +98,58 @@ export async function GET(request: Request) {
   const cronOk =
     !tokenOk && !basicOk && phase === "commit" && verifyCronBearer(request);
   if (!tokenOk && !basicOk && !cronOk) {
-    // 404, not 401 — don't advertise that this endpoint exists.
-    return notFound();
+    // 401 + WWW-Authenticate, not 404. Google Ads Data Manager's HTTPS
+    // connector (like most HTTP clients) only sends the Basic credentials
+    // after the server challenges for them; a bare 404 made it report
+    // "Invalid credentials" without ever sending the username/password.
+    return unauthorized();
   }
 
   if (phase === "commit") return handleCommit();
   if (phase === "fetch") return handleFetch();
 
   return notFound();
+}
+
+/**
+ * HEAD — lets a connector check the source exists and is a CSV without
+ * running the fetch phase (which stamps csv_served_at and would consume
+ * rows on a mere availability check). Same auth as GET's fetch path.
+ */
+export async function HEAD(request: Request) {
+  const url = new URL(request.url);
+  const providedToken = url.searchParams.get("token") ?? "";
+  const tokenOk = providedToken !== "" && verifyToken(providedToken);
+  const basicOk = !tokenOk && verifyBasicAuth(request);
+  if (!tokenOk && !basicOk) return unauthorized();
+  return new Response(null, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Cache-Control": NO_CACHE_HEADER,
+    },
+  });
+}
+
+function unauthorized(): Response {
+  return new Response("Authentication required", {
+    status: 401,
+    headers: {
+      "WWW-Authenticate": 'Basic realm="Deen Relief conversions", charset="UTF-8"',
+      "Cache-Control": NO_CACHE_HEADER,
+    },
+  });
+}
+
+/**
+ * Read a secret from the environment, trimmed. Values pasted into the
+ * Vercel dashboard can carry a trailing space or newline (it happened to
+ * NEXT_PUBLIC_GOOGLE_ADS_ID, see PR #41), which would make every exact
+ * comparison below fail silently.
+ */
+function envSecret(name: string): string | undefined {
+  const v = process.env[name]?.trim();
+  return v ? v : undefined;
 }
 
 function notFound(): Response {
@@ -120,7 +164,7 @@ function notFound(): Response {
 // ─── Token verification ────────────────────────────────────────────────────
 
 function verifyToken(provided: string): boolean {
-  const expected = process.env.GOOGLE_ADS_CSV_TOKEN;
+  const expected = envSecret("GOOGLE_ADS_CSV_TOKEN");
   if (!expected) return false;
   const a = Buffer.from(provided, "utf8");
   const b = Buffer.from(expected, "utf8");
@@ -137,7 +181,7 @@ function verifyToken(provided: string): boolean {
 // compare; false on missing env or malformed header.
 
 function verifyCronBearer(request: Request): boolean {
-  const expected = process.env.CRON_SECRET;
+  const expected = envSecret("CRON_SECRET");
   if (!expected) return false;
   const header = request.headers.get("authorization") ?? "";
   const match = header.match(/^Bearer\s+(.+)$/i);
@@ -156,13 +200,14 @@ function verifyCronBearer(request: Request): boolean {
 // for "append a token to the query string."
 //
 // Returns false on any malformed header, missing env, or mismatch — the
-// caller treats false as 404 so we don't leak which auth path failed.
+// caller answers false with a 401 Basic challenge (same response for every
+// failed path, so it doesn't leak which one failed).
 // Comparisons are constant-time on both username and password to avoid
 // length / contents side-channels.
 
 function verifyBasicAuth(request: Request): boolean {
-  const expectedUser = process.env.GOOGLE_ADS_CSV_USER;
-  const expectedPass = process.env.GOOGLE_ADS_CSV_PASS;
+  const expectedUser = envSecret("GOOGLE_ADS_CSV_USER");
+  const expectedPass = envSecret("GOOGLE_ADS_CSV_PASS");
   if (!expectedUser || !expectedPass) return false;
 
   const header = request.headers.get("authorization") ?? "";
