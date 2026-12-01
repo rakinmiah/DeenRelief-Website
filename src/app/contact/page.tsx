@@ -11,6 +11,7 @@ import BreadcrumbSchema from "@/components/BreadcrumbSchema";
 import JsonLd from "@/components/JsonLd";
 import { SOCIAL_LINKS } from "@/lib/social";
 import { isBazaarLive } from "@/lib/bazaar-flag";
+import { trackContactSubmit } from "@/lib/analytics";
 
 /**
  * Local draft persistence for the contact form.
@@ -196,6 +197,7 @@ export default function ContactPage() {
         body: JSON.stringify({ name, email, subject, message }),
       });
       if (!res.ok) throw new Error();
+      trackContactSubmit();
       // Success — wipe the draft so the next visit starts fresh.
       clearContactDraft();
       setFormState("submitted");

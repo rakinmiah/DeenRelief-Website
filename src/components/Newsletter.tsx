@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { trackNewsletterSignup } from "@/lib/analytics";
 
 export default function Newsletter() {
   const [email, setEmail] = useState("");
@@ -21,6 +22,7 @@ export default function Newsletter() {
         body: JSON.stringify({ email }),
       });
       if (!res.ok) throw new Error();
+      trackNewsletterSignup({ surface: window.location.pathname });
       setSubmitted(true);
       setEmail("");
     } catch {

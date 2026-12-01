@@ -7,7 +7,7 @@ import {
 } from "@/lib/analytics";
 
 /**
- * Tiny client mount that fires the GA4 `view_item` event once per
+ * Tiny client mount that fires the GA4 `bazaar_view_item` event once per
  * product-page load. Refs dedupe React Strict Mode double-mounts in
  * dev, and the [item.item_id] dep array means navigating to a
  * different product (Next.js client-side route swap) re-fires for

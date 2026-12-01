@@ -39,7 +39,7 @@ export default function AddToCartButton({ product }: { product: Product }) {
   const isSoldOut = effectiveStock === 0;
 
   /**
-   * Fire the GA4 `add_to_cart` event for the line being added.
+   * Fire the GA4 `bazaar_add_to_cart` event for the line being added.
    * Consent-gated (the underlying trackEvent no-ops without
    * analytics_storage). Shared between the "Add to cart" and "Buy now"
    * paths so the conversion funnel reads the same shape either way.
