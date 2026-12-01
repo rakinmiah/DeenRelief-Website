@@ -8,7 +8,7 @@ import {
 } from "@/lib/analytics";
 
 /**
- * Fires the GA4 `purchase` event for a paid bazaar order. Mounted on
+ * Fires the GA4 `bazaar_purchase` event for a paid bazaar order. Mounted on
  * the order confirmation page (`/bazaar/order/[sessionId]`), which
  * Stripe's success_url redirects to only after payment completes —
  * so the firing point matches the real conversion moment.

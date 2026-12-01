@@ -64,8 +64,11 @@ shape and `src/components/ConsentBanner.tsx` for the UI flow.
 ### Naming conventions
 
 - **Event names** — snake_case. GA4-recommended names (`purchase`,
-  `view_item`, `begin_checkout`) are used where the GA4 vocabulary
-  fits cleanly. Custom events use descriptive snake_case names with
+  `view_item`, `begin_checkout`) are **reserved for donations** — Google
+  Ads imports them as donation conversions. The Bazaar shop uses its own
+  names (`bazaar_purchase`, `bazaar_begin_checkout`, `bazaar_view_item`,
+  `bazaar_add_to_cart`) since Dec 2026; before that a shop checkout
+  counted as the Ads primary `begin_checkout` goal. Custom events use descriptive snake_case names with
   parameters carrying the variation.
   - ✅ `cause_page_section_view` + parameter `section: "what_you_get"`
   - ❌ `view_what_you_get_palestine` (variation in the event name)
@@ -365,6 +368,28 @@ spec is signed off)
 
 ---
 
+### Lead / micro-conversion events (Dec 2026, Ads audit)
+
+Real actions with volume, so Ad Grants bidding has something to learn
+from while donation volume is low. All consent-gated via `trackEvent`.
+No personal data — Zakat amounts are banded.
+
+| Event | Fires | Params | Ads role |
+|---|---|---|---|
+| `zakat_calculated` | `/zakat` calculator first shows a Zakat-due result that holds for 2s; once per page view | `zakat_band`, `nisab_standard` | Secondary; primary only on the Zakat Calculator campaign (campaign-level goal) |
+| `zakat_pay_click` | "Pay £X Zakat" clicked on the calculator result | `zakat_band` | Secondary |
+| `newsletter_signup` | `/api/newsletter` returns OK | `surface` (pathname) | Secondary |
+| `volunteer_submit` | `/api/volunteer` returns OK | – | Secondary |
+| `contact_submit` | `/api/contact` returns OK | – | Secondary |
+
+Wrappers: `trackZakatCalculated`, `trackZakatPayClick`,
+`trackNewsletterSignup`, `trackVolunteerSubmit`, `trackContactSubmit` in
+`src/lib/analytics.ts`. Ad Grants does not accept page views or time on
+site as meaningful conversions — never make `engaged_session` or
+`engaged_user_30s` primary.
+
+---
+
 ## Phase 3 events
 
 ### `engaged_session` (custom)
@@ -475,6 +500,8 @@ delay after first fire), apply these admin settings:
      filter)
    - `donation_funnel_step` *with `step = purchase_completed` filter*
    - `sitelink_landing`
+   - `zakat_calculated`, `zakat_pay_click`, `newsletter_signup`,
+     `volunteer_submit`, `contact_submit` (import to Ads as secondary)
 
 2. **Register custom dimensions** — Admin → Custom definitions:
    - `campaign` (event scope)
@@ -487,6 +514,7 @@ delay after first fire), apply these admin settings:
    - `expanded_faq` (event scope)
    - `gift_aid_claimed` (event scope)
    - `single_charge_amount` (event scope, numeric)
+   - `zakat_band`, `nisab_standard`, `surface` (event scope)
 
 3. **Link Google Ads** — Admin → Google Ads links → Add link, then
    import the Conversion events from GA4 into the Ads account so Smart

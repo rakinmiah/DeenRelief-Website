@@ -16,7 +16,7 @@
  *                              processing window) to csv_uploaded_at, and
  *                              resets rows stuck > 24h back to the queue.
  *
- * Auth: TWO accepted paths, either is sufficient:
+ * Auth: THREE accepted paths, any one is sufficient:
  *   1. ?token=… in the URL — matched against GOOGLE_ADS_CSV_TOKEN. Used by
  *      the internal commit cron in vercel.json (which can't easily inject
  *      a custom Authorization header).
@@ -28,10 +28,15 @@
  * Both comparisons are timing-safe. Returns 404 (not 401) on mismatch so
  * the endpoint can't be enumerated.
  *
- * The route is intentionally NOT under /api/cron/* because Vercel cron's
- * Bearer header would conflict with the public-poll model. The internal
- * commit cron in vercel.json calls this endpoint with the same query-string
- * token (Vercel's auto Authorization header is ignored here).
+ *   3. Vercel Cron `Authorization: Bearer $CRON_SECRET` — accepted for
+ *      ?phase=commit ONLY. This is how the internal commit cron in
+ *      vercel.json authenticates, so no secret lives in the repo (the
+ *      old cron path carried ?token=… in plain text — rotate
+ *      GOOGLE_ADS_CSV_TOKEN if it was ever committed). The data-serving
+ *      fetch phase stays limited to the token / Basic-auth paths Google uses.
+ *
+ * The route is intentionally NOT under /api/cron/* so the public-poll model
+ * for Google's fetcher stays separate from the cron namespace.
  */
 
 import { NextResponse } from "next/server";
@@ -90,7 +95,9 @@ export async function GET(request: Request) {
   // external HTTPS connectors that use standard Authorization headers.
   const tokenOk = providedToken !== "" && verifyToken(providedToken);
   const basicOk = !tokenOk && verifyBasicAuth(request);
-  if (!tokenOk && !basicOk) {
+  const cronOk =
+    !tokenOk && !basicOk && phase === "commit" && verifyCronBearer(request);
+  if (!tokenOk && !basicOk && !cronOk) {
     // 404, not 401 — don't advertise that this endpoint exists.
     return notFound();
   }
@@ -120,6 +127,23 @@ function verifyToken(provided: string): boolean {
   // timingSafeEqual throws on length mismatch — short-circuit with a
   // constant-time-irrelevant length check first (the attacker already
   // knows the length is wrong if they sent the wrong-length token).
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+// ─── Vercel Cron bearer verification ───────────────────────────────────────
+//
+// Vercel Cron attaches `Authorization: Bearer $CRON_SECRET`. Timing-safe
+// compare; false on missing env or malformed header.
+
+function verifyCronBearer(request: Request): boolean {
+  const expected = process.env.CRON_SECRET;
+  if (!expected) return false;
+  const header = request.headers.get("authorization") ?? "";
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  if (!match) return false;
+  const a = Buffer.from(match[1], "utf8");
+  const b = Buffer.from(expected, "utf8");
   if (a.length !== b.length) return false;
   return timingSafeEqual(a, b);
 }

@@ -237,18 +237,19 @@ export function trackDonationPurchase(p: DonationPurchaseParams): void {
 
 // ─── Bazaar (trading) event wrappers ──────────────────────────────
 //
-// Same `purchase` event name as donations — GA4 ecommerce reports
-// aggregate revenue across both sources naturally. The discriminator
-// is the `affiliation` parameter:
+// Bazaar events use their OWN names (bazaar_purchase,
+// bazaar_begin_checkout, bazaar_view_item, bazaar_add_to_cart), never
+// the GA4 recommended ecommerce names. Reason (Dec 2026 Ads audit):
+// Google Ads imports the GA4 `purchase`, `begin_checkout` and
+// `view_item` events as DONATION conversions. While the shop shared
+// those names, a T-shirt checkout counted as a donation goal and
+// trained Smart Bidding on trading traffic — the donation flow itself
+// never fires `begin_checkout` (it uses donation_funnel_step). Keep the
+// standard names reserved for donations.
 //
-//   "Deen Relief"         → donation (charitable income)
-//   "Deen Relief Bazaar"  → bazaar order (trading income, Path A
-//                            small-trading exemption)
-//
-// Mirrors the Stripe metadata convention (source: "bazaar") and the
-// reconciliation Type column. A GA4 explorer filtered on
-// affiliation = "Deen Relief Bazaar" reads as the trading-income
-// view that pairs with the reconciliation report.
+// The `affiliation` parameter ("Deen Relief Bazaar") is kept so the
+// trading-income view still pairs with the reconciliation report
+// (Stripe metadata source: "bazaar").
 //
 // Contentsquare integration: we ALSO push a `bazaar_purchase` event
 // onto the _uxa queue so the same purchase appears in CS's funnel
@@ -292,7 +293,7 @@ export interface BazaarPurchaseParams {
 }
 
 /**
- * Fire the GA4 `purchase` event for a completed bazaar order.
+ * Fire the GA4 `bazaar_purchase` event for a completed bazaar order.
  *
  * Called from the order confirmation page (/bazaar/order/[sessionId])
  * on mount, once. Stripe's success_url redirects the customer to that
@@ -300,7 +301,7 @@ export interface BazaarPurchaseParams {
  * real conversion moment.
  */
 export function trackBazaarPurchase(p: BazaarPurchaseParams): void {
-  trackEvent("purchase", {
+  trackEvent("bazaar_purchase", {
     transaction_id: p.transaction_id,
     value: p.value,
     currency: p.currency,
@@ -333,14 +334,14 @@ export function trackBazaarPurchase(p: BazaarPurchaseParams): void {
 }
 
 /**
- * Fire the GA4 `add_to_cart` event when a customer clicks
+ * Fire the GA4 `bazaar_add_to_cart` event when a customer clicks
  * "Add to cart" on a product page. Smart Bidding signal — donors
  * who add are materially more likely to convert than those who don't.
  */
 export function trackBazaarAddToCart(opts: {
   item: BazaarPurchaseItem;
 }): void {
-  trackEvent("add_to_cart", {
+  trackEvent("bazaar_add_to_cart", {
     currency: "GBP",
     value: opts.item.price * opts.item.quantity,
     items: [opts.item],
@@ -348,7 +349,7 @@ export function trackBazaarAddToCart(opts: {
 }
 
 /**
- * Fire the GA4 `begin_checkout` event when the customer clicks
+ * Fire the GA4 `bazaar_begin_checkout` event when the customer clicks
  * "Checkout securely" on /bazaar/cart. Fires before the Stripe
  * Checkout redirect. High-intent funnel signal.
  */
@@ -356,7 +357,7 @@ export function trackBazaarBeginCheckout(opts: {
   value: number;
   items: BazaarPurchaseItem[];
 }): void {
-  trackEvent("begin_checkout", {
+  trackEvent("bazaar_begin_checkout", {
     currency: "GBP",
     value: opts.value,
     items: opts.items,
@@ -364,12 +365,12 @@ export function trackBazaarBeginCheckout(opts: {
 }
 
 /**
- * Fire the GA4 `view_item` event when a product detail page loads.
+ * Fire the GA4 `bazaar_view_item` event when a product detail page loads.
  * Powers GA4's "Most-viewed products" report and feeds the recommended-
  * audiences for remarketing.
  */
 export function trackBazaarViewItem(opts: { item: BazaarPurchaseItem }): void {
-  trackEvent("view_item", {
+  trackEvent("bazaar_view_item", {
     currency: "GBP",
     value: opts.item.price,
     items: [opts.item],
@@ -645,4 +646,58 @@ export function trackEngagedSession(opts: {
     sections_viewed: opts.sectionsViewed,
     max_scroll_pct: opts.maxScrollPct,
   });
+}
+
+// ─── Lead / micro-conversion events (Dec 2026 Ads audit) ─────────────
+//
+// Ad Grants traffic produces few donations at first, and Ad Grants does
+// not accept page views or time-on-site as meaningful conversions. These
+// four are real actions with volume. Import them from GA4 into Google
+// Ads as SECONDARY conversions (zakat_calculated may be made primary on
+// the Zakat Calculator campaign only, via a campaign-level goal). All
+// consent-gated through trackEvent like every other non-donation event.
+// No personal data in params — bands and booleans only.
+
+/** Coarse band for a Zakat amount so GA4 never stores exact wealth. */
+function zakatBand(amount: number): string {
+  if (amount < 100) return "under_100";
+  if (amount < 500) return "100_499";
+  if (amount < 1000) return "500_999";
+  if (amount < 5000) return "1000_4999";
+  return "5000_plus";
+}
+
+/**
+ * Fire `zakat_calculated` once per page view, when the live calculator
+ * first shows a Zakat-due result that has held steady (the caller
+ * debounces so typing doesn't fire it per keystroke).
+ */
+export function trackZakatCalculated(opts: {
+  zakatDue: number;
+  nisabStandard: "silver" | "gold";
+}): void {
+  trackEvent("zakat_calculated", {
+    zakat_band: zakatBand(opts.zakatDue),
+    nisab_standard: opts.nisabStandard,
+  });
+}
+
+/** Fire `zakat_pay_click` when the donor clicks "Pay £X Zakat" on the calculator result. */
+export function trackZakatPayClick(opts: { zakatDue: number }): void {
+  trackEvent("zakat_pay_click", { zakat_band: zakatBand(opts.zakatDue) });
+}
+
+/** Fire `newsletter_signup` after the newsletter API confirms the subscription. */
+export function trackNewsletterSignup(opts: { surface: string }): void {
+  trackEvent("newsletter_signup", { surface: opts.surface });
+}
+
+/** Fire `volunteer_submit` after the volunteer API accepts the application. */
+export function trackVolunteerSubmit(): void {
+  trackEvent("volunteer_submit");
+}
+
+/** Fire `contact_submit` after the contact API accepts the message. */
+export function trackContactSubmit(): void {
+  trackEvent("contact_submit");
 }

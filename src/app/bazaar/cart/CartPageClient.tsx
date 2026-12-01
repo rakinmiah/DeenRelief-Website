@@ -55,7 +55,7 @@ export default function CartPageClient() {
     setIsCheckingOut(true);
     setCheckoutError(null);
 
-    // Fire GA4 `begin_checkout` before the Stripe redirect.
+    // Fire GA4 `bazaar_begin_checkout` before the Stripe redirect.
     // High-intent Smart Bidding signal — donors who reach this
     // point are materially more likely to complete than those who
     // bounce from the cart. Consent-gated via trackEvent.

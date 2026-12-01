@@ -24,7 +24,8 @@
  */
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { trackZakatCalculated, trackZakatPayClick } from "@/lib/analytics";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -202,6 +203,20 @@ export default function ZakatCalculator() {
     goldPricePerGram,
     silverPricePerGram,
   ]);
+
+  // Ads micro-conversion: fire `zakat_calculated` once per page view, the
+  // first time a Zakat-due result holds steady for 2s. The calculator
+  // recomputes live on every keystroke, so the debounce stops partial
+  // numbers ("1", "15", "150"…) each counting as a calculation.
+  const zakatCalculatedFired = useRef(false);
+  useEffect(() => {
+    if (zakatCalculatedFired.current || !calc.meetsNisab || calc.zakat <= 0) return;
+    const t = window.setTimeout(() => {
+      zakatCalculatedFired.current = true;
+      trackZakatCalculated({ zakatDue: calc.zakat, nisabStandard });
+    }, 2000);
+    return () => window.clearTimeout(t);
+  }, [calc.meetsNisab, calc.zakat, nisabStandard]);
 
   // Per-section subtotals, surfaced in the collapsed accordion header.
   const sectionTotals: Record<AccordionId, number> = {
@@ -925,6 +940,7 @@ function ResultCard({ calc, currentNisab }: ResultCardProps) {
       </p>
       <Link
         href={`/donate?campaign=zakat&amount=${roundedZakat}&frequency=one-time`}
+        onClick={() => trackZakatPayClick({ zakatDue: calc.zakat })}
         className="inline-flex w-full items-center justify-center px-8 py-4 rounded-full bg-amber text-charcoal hover:bg-amber-dark font-semibold shadow-sm text-base transition-colors duration-200"
       >
         Pay £{roundedZakat.toLocaleString()} Zakat

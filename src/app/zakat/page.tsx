@@ -371,9 +371,11 @@ export default function ZakatPage() {
         </section>
 
         {/* ─── 7. Zakat Calculator ─── */}
+        {/* id is a Google Ads sitelink target (/zakat#zakat-calculator) — keep it. */}
         <section
+          id="zakat-calculator"
           data-track-section="calculator"
-          className="py-16 md:py-24 bg-white"
+          className="py-16 md:py-24 bg-white scroll-mt-20"
         >
           <ZakatCalculator />
         </section>

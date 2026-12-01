@@ -7,6 +7,7 @@ import Button from "@/components/Button";
 import ProofTag from "@/components/ProofTag";
 import Footer from "@/components/Footer";
 import BreadcrumbSchema from "@/components/BreadcrumbSchema";
+import { trackVolunteerSubmit } from "@/lib/analytics";
 
 export default function VolunteerPage() {
   const [formState, setFormState] = useState<"idle" | "submitting" | "submitted" | "error">("idle");
@@ -27,6 +28,7 @@ export default function VolunteerPage() {
         body: JSON.stringify({ name, email, phone, project, message }),
       });
       if (!res.ok) throw new Error();
+      trackVolunteerSubmit();
       setFormState("submitted");
       setName("");
       setEmail("");

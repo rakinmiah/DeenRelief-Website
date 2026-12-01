@@ -64,7 +64,7 @@ export default async function ProductPage({ params }: RouteParams) {
 
   return (
     <>
-      {/* GA4 view_item event — fires once per product mount, consent-gated. */}
+      {/* GA4 bazaar_view_item event — fires once per product mount, consent-gated. */}
       <BazaarViewItemAnalytics
         item={{
           item_id: product.id,
