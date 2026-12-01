@@ -170,6 +170,7 @@ Both are additive, nullable, idempotent, and **safe to run any time**.
 | #44 | **CSV feed auth fix for Data Manager** — `/api/google-ads-csv-export` answers failed auth with 401 + `WWW-Authenticate: Basic` (Google's HTTPS connector only sends credentials after a challenge; the old 404 showed as "Invalid credentials"); env secrets read trimmed; HEAD support; `.csv` alias `/api/google-ads-conversions.csv` (Data Manager requires a .csv/.tsv URL) |
 | #45 | **CSV feed shape for Data Manager** — header is now line 1 (the legacy `Parameters:TimeZone` line was read as the field names; Conversion Time already carries the London offset) and an `Order ID` column (Stripe PI/SI, else donation id) maps to Data Manager's Row identifier |
 | #46 | **Temporary Data Manager setup row** — the CSV feed adds one fake row (non-GCLID click id, rejected by Google, never counts) only while it has no real rows and only until 2 Dec 2026 18:00 UTC, so Data Manager can infer the schema. Remove `setupSampleRow` once the connection is saved |
+| #47 | **Removed the Data Manager setup row** — connection "Deen Relief donations (server CSV)" saved 1 Dec 2026 (daily 04:00–05:00 GMT into `Donation Completed - Server`); the temporary fake row from #46 is gone so it is never imported |
 
 ### The blog structure (new — don't fight it)
 Three fixed sections, single source of truth in **`src/lib/blog-sections.ts`**:
