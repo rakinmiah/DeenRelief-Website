@@ -281,7 +281,7 @@ async function handleFetch(): Promise<Response> {
   }
 
   const rows = (data ?? []) as unknown as DonationRow[];
-  const csv = buildCsv(rows) + setupSampleRow(rows.length);
+  const csv = buildCsv(rows);
 
   // Stamp csv_served_at on every row we just emitted. This is one batched
   // UPDATE — if it fails we'd rather not have served the data, so we error
@@ -411,40 +411,6 @@ function buildCsv(rows: DonationRow[]): string {
 
   // Trailing newline keeps tools (and Google's parser) happy.
   return lines.join("\n") + "\n";
-}
-
-// ─── One-off setup sample row (expires 2 Dec 2026 18:00 UTC) ──────────────
-//
-// Google Ads Data Manager won't finish connecting an HTTPS source unless
-// the file has at least one data row to infer the schema from, and the
-// feed was empty on setup day (no ad-click donations in the 85-day window).
-// Until the cut-off, an otherwise-empty feed carries one obviously fake
-// row. Its click id is not a real GCLID, so Google rejects it on import and
-// it can never count as a conversion. After the cut-off this returns ""
-// and the feed is exactly the real data. Safe to delete this block once
-// the Data Manager connection is saved.
-
-const SETUP_SAMPLE_UNTIL_MS = Date.UTC(2026, 11, 2, 18, 0, 0); // 2 Dec 2026 18:00 UTC
-
-function setupSampleRow(realRowCount: number): string {
-  if (realRowCount > 0 || Date.now() >= SETUP_SAMPLE_UNTIL_MS) return "";
-  const time = formatLondonDateTime(
-    new Date(Date.now() - 60 * 60 * 1000).toISOString()
-  );
-  const hashed = hashForEnhancedConversion("setup-sample@example.invalid") ?? "";
-  return (
-    [
-      "SETUP-SAMPLE-NOT-A-REAL-CLICK",
-      CONVERSION_NAME,
-      time,
-      "1.00",
-      "GBP",
-      "setup-sample-row",
-      hashed,
-    ]
-      .map(csvEscape)
-      .join(",") + "\n"
-  );
 }
 
 function csvEscape(s: string): string {
