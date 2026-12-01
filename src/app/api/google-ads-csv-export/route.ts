@@ -80,6 +80,8 @@ interface DonationRow {
   completed_at: string | null;
   created_at: string;
   gclid: string;
+  stripe_payment_intent_id: string | null;
+  stripe_setup_intent_id: string | null;
   ad_user_data_consent: boolean | null;
   donors: { email: string | null } | { email: string | null }[] | null;
 }
@@ -259,6 +261,7 @@ async function handleFetch(): Promise<Response> {
     .from("donations")
     .select(
       `id, amount_pence, currency, completed_at, created_at, gclid,
+       stripe_payment_intent_id, stripe_setup_intent_id,
        ad_user_data_consent,
        donors(email)`
     )
@@ -366,9 +369,14 @@ async function handleCommit(): Promise<Response> {
 // ─── CSV building ──────────────────────────────────────────────────────────
 
 function buildCsv(rows: DonationRow[]): string {
+  // First line must be the column header: Google Ads Data Manager reads
+  // row 1 as field names (a legacy "Parameters:TimeZone=…" line showed up
+  // as the only mappable field). The time zone travels in each Conversion
+  // Time value instead (formatLondonDateTime appends the offset).
+  // Order ID is Data Manager's "Row identifier": the Stripe PaymentIntent
+  // (or SetupIntent for monthly), so a re-sent row is de-duplicated.
   const lines: string[] = [
-    "Parameters:TimeZone=Europe/London",
-    "Google Click ID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency,Email",
+    "Google Click ID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency,Order ID,Email",
   ];
 
   for (const r of rows) {
@@ -395,6 +403,7 @@ function buildCsv(rows: DonationRow[]): string {
         csvEscape(time),
         csvEscape(value),
         csvEscape(currency),
+        csvEscape(r.stripe_payment_intent_id ?? r.stripe_setup_intent_id ?? r.id),
         csvEscape(emailCell),
       ].join(",")
     );
