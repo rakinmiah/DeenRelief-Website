@@ -166,6 +166,7 @@ Both are additive, nullable, idempotent, and **safe to run any time**.
 | #40 | **Dropped the last pointer to the old shop plans** — HANDOVER no longer sends sessions to `SHOP-PLAN.md`/`BAZAAR_PITCH.md` as current; shop being re-planned from scratch |
 | #41 | **Google Ads tracking fixes** — Ads ID trimmed (stray space broke `config` + `ga-disable-AW`); thank-you `purchase` now waits for gtag-init/GA4 page_view (fixes "(not set)" landing page), fires once per PI via localStorage, and sends full Enhanced Conversions `user_data` (email/phone/name/address from `donors`) |
 | #42 | **Cookieless donation `purchase` for cookie-decliners** — `trackEvent` hard gate now has one exception: `trackDonationPurchase` sends via gtag as a Consent Mode cookieless ping (user_data stripped) when analytics consent is missing, so Ads can model decliner conversions. Privacy policy §5 updated to disclose Consent Mode pings |
+| #43 | **Ads audit tracking fixes** — Bazaar GA4 events renamed (`bazaar_purchase`/`bazaar_begin_checkout`/`bazaar_view_item`/`bazaar_add_to_cart`) so shop checkouts stop counting as the Ads `begin_checkout` donation goal; new lead conversions `zakat_calculated`, `zakat_pay_click`, `newsletter_signup`, `volunteer_submit`, `contact_submit`; `id="zakat-calculator"` sitelink anchor; CSV commit cron auths via `CRON_SECRET` (token removed from `vercel.json` — rotate `GOOGLE_ADS_CSV_TOKEN`) |
 
 ### The blog structure (new — don't fight it)
 Three fixed sections, single source of truth in **`src/lib/blog-sections.ts`**:
